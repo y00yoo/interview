@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>인터뷰 세션 신청</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#fafaf8;--fg:#1c1c1a;--muted:#6b6b66;--line:#1c1c1a;--card:#fff;--accent:#2f5bd8;--mine:#dfe8ff;--taken:#f1f0ec;--err:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#17181a;--fg:#ececea;--muted:#9a9a94;--line:#d8d8d4;--card:#1f2023;--accent:#7f9cf5;--mine:#263458;--taken:#26272a;--err:#ff7b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.5}
+main{max-width:860px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:22px;margin:0 0 6px}
+p.sub{margin:0 0 20px;color:var(--muted);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;max-width:420px}
+label{display:block;font-size:14px;margin-bottom:8px}
+input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+button{font:inherit;cursor:pointer}
+.primary{margin-top:12px;width:100%;padding:10px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-weight:600}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px;font-size:14px;flex-wrap:wrap}
+.bar button{background:none;border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:4px 10px;font-size:13px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px;background:var(--card)}
+th,td{border:1px solid var(--line);text-align:center;padding:0;height:46px;font-weight:400}
+th{font-size:15px;padding:8px 6px}
+th.rn{width:44px;background:var(--bg)}
+td button{width:100%;height:100%;min-height:46px;border:0;background:transparent;color:var(--fg);font-size:15px;padding:4px}
+td button:hover{background:var(--taken)}
+td.taken button{background:var(--taken)}
+td.mine button{background:var(--mine);font-weight:700}
+td.empty button{color:var(--muted);font-size:13px}
+#msg{min-height:22px;margin-top:12px;font-size:14px}
+#msg.err{color:var(--err)}
+.hint{color:var(--muted);font-size:13px;margin-top:6px}
+.adm table{min-width:0}
+.adm th,.adm td{padding:8px 10px;height:auto;text-align:left;font-size:15px}
+.adm td.num{width:44px;text-align:center}
+tr.yes td{background:#bfe8c8;color:#14301a}
+tr.no td{background:#fff0a0;color:#3a3000}
+.legend{display:flex;gap:14px;font-size:13px;margin:0 0 12px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:14px;border:1px solid var(--line);vertical-align:-2px;margin-right:5px}
+#extra{margin-top:16px;font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>인터뷰 세션 신청</h1>
+  <p class="sub">세션당 최대 5명까지, 1인 1칸만 신청할 수 있습니다.</p>
+
+  <section id="nameView" class="card">
+    <label for="nameInput">이름을 입력해 주세요</label>
+    <input id="nameInput" type="text" maxlength="20" autocomplete="name" placeholder="예: 홍길동">
+    <button class="primary" id="nameBtn" type="button">다음</button>
+  </section>
+
+  <section id="adminView" class="adm" hidden>
+    <div class="bar">
+      <span><strong>관리자</strong> · 신청 <b id="aY">0</b>명 / 미신청 <b id="aN">0</b>명</span>
+      <button id="adminExit" type="button">나가기</button>
+    </div>
+    <div class="legend">
+      <span><i style="background:#bfe8c8"></i>신청 완료</span>
+      <span><i style="background:#fff0a0"></i>미신청</span>
+    </div>
+    <div class="wrap">
+      <table>
+        <thead><tr><th class="rn">번호</th><th>이름</th><th>신청 세션</th></tr></thead>
+        <tbody id="adminRows"></tbody>
+      </table>
+    </div>
+    <div id="extra"></div>
+  </section>
+
+  <section id="tableView" hidden>
+    <div class="bar">
+      <span><strong id="who"></strong>님, 원하는 칸을 눌러 신청하세요.</span>
+      <button id="changeName" type="button">이름 변경</button>
+    </div>
+    <div class="wrap">
+      <table>
+        <thead>
+          <tr><th rowspan="2" class="rn"></th><th colspan="4">12월 16일</th><th colspan="2">12월 17일</th></tr>
+          <tr><th>15:00</th><th>15:30</th><th>16:00</th><th>16:30</th><th>16:00</th><th>16:30</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div id="msg" role="status"></div>
+    <div class="hint">내 이름이 있는 칸을 다시 누르면 신청이 취소되고, 그 뒤에 다른 칸을 신청할 수 있습니다.</div>
+  </section>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { initializeFirestore, collection, doc, onSnapshot, runTransaction, deleteDoc, getDocs }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB6gJghdM4sWPkyHftfj6XFczDRD-loFXw",
+  authDomain: "memorysurvey.firebaseapp.com",
+  projectId: "memorysurvey",
+  storageBucket: "memorysurvey.firebasestorage.app",
+  messagingSenderId: "40115371874",
+  appId: "1:40115371874:web:c38a30a8f8b7991224363b"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = initializeFirestore(app, { experimentalForceLongPolling: true });
+
+const COLS = 6, ROWS = 5;
+const ROSTER = ["최지수","이광원","김현호","심하민","이기용","한재원","이현지","정재훈","한지수","이상화","장락영","이서희","이민석","김건우","오경훈","유영석"];
+const COL_LABELS = ["12월 16일 15:00","12월 16일 15:30","12월 16일 16:00","12월 16일 16:30","12월 17일 16:00","12월 17일 16:30"];
+let me = "";
+let slots = {};
+const $ = (id) => document.getElementById(id);
+const key = (c, r) => "c" + c + "r" + r;
+
+try { me = localStorage.getItem("iv-name") || ""; } catch (e) {}
+
+function say(t, err) { const m = $("msg"); m.textContent = t; m.className = err ? "err" : ""; }
+
+function build() {
+  const tb = $("rows"); tb.textContent = "";
+  for (let r = 1; r <= ROWS; r++) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th"); th.className = "rn"; th.textContent = r; tr.appendChild(th);
+    for (let c = 0; c < COLS; c++) {
+      const td = document.createElement("td"); td.id = "td-" + key(c, r);
+      const b = document.createElement("button"); b.type = "button";
+      b.addEventListener("click", () => toggle(c, r));
+      td.appendChild(b); tr.appendChild(td);
+    }
+    tb.appendChild(tr);
+  }
+  paint();
+}
+
+function paint() {
+  for (let r = 1; r <= ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const k = key(c, r), td = $("td-" + k); if (!td) continue;
+    const n = slots[k];
+    td.className = !n ? "empty" : (n === me ? "mine" : "taken");
+    td.firstChild.textContent = n || "신청";
+  }
+  if (!$("adminView").hidden) paintAdmin();
+}
+
+function paintAdmin() {
+  const byName = {};
+  Object.keys(slots).forEach((k) => {
+    const m = k.match(/^c(\d+)r(\d+)$/); if (!m) return;
+    const label = COL_LABELS[+m[1]] + " (" + m[2] + "번)";
+    (byName[slots[k]] = byName[slots[k]] || []).push(label);
+  });
+  const tb = $("adminRows"); tb.textContent = "";
+  let yes = 0;
+  ROSTER.forEach((name, i) => {
+    const got = byName[name];
+    if (got) yes++;
+    const tr = document.createElement("tr"); tr.className = got ? "yes" : "no";
+    const a = document.createElement("td"); a.className = "num"; a.textContent = i + 1;
+    const b = document.createElement("td"); b.textContent = name;
+    const c = document.createElement("td"); c.textContent = got ? got.join(", ") : "미신청";
+    tr.appendChild(a); tr.appendChild(b); tr.appendChild(c); tb.appendChild(tr);
+  });
+  $("aY").textContent = yes; $("aN").textContent = ROSTER.length - yes;
+  const extra = Object.keys(byName).filter((n) => !ROSTER.includes(n));
+  $("extra").textContent = extra.length
+    ? "명단에 없는 이름으로 신청된 항목: " + extra.map((n) => n + " (" + byName[n].join(", ") + ")").join(" / ")
+    : "";
+}
+
+const pending = {};
+function applySnap(snap) {
+  const next = {};
+  snap.forEach((d) => { const v = d.data(); if (v && v.name) next[d.id] = String(v.name); });
+  Object.keys(pending).forEach((k) => { if (pending[k]) next[k] = pending[k]; else delete next[k]; });
+  slots = next; paint();
+}
+
+async function refresh() {
+  try { applySnap(await getDocs(collection(db, "slots"))); return true; } catch (e) { return false; }
+}
+
+let busy = false;
+async function toggle(c, r) {
+  if (busy) return;
+  const k = key(c, r), cur = slots[k];
+  const ref = doc(db, "slots", k);
+
+  if (cur && cur === me) {
+    busy = true; pending[k] = ""; delete slots[k]; paint(); say("신청을 취소하는 중…");
+    try { await deleteDoc(ref); say("신청을 취소했습니다."); }
+    catch (e) { slots[k] = me; say("취소에 실패했습니다. 다시 시도해 주세요.", true); }
+    delete pending[k]; busy = false; paint(); return;
+  }
+  if (cur) { say("이미 다른 분이 신청한 자리입니다.", true); return; }
+  if (Object.values(slots).includes(me)) {
+    say("이미 신청하셨습니다. 다른 칸으로 옮기려면 내 칸을 먼저 눌러 취소해 주세요.", true); return;
+  }
+
+  busy = true; pending[k] = me; slots[k] = me; paint(); say("신청 중…");
+  try {
+    const ok = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (snap.exists() && snap.data().name) return false;
+      tx.set(ref, { name: me });
+      return true;
+    });
+    if (ok) say("신청되었습니다.");
+    else { delete slots[k]; delete pending[k]; await refresh(); say("방금 다른 분이 먼저 신청했습니다.", true); }
+  } catch (e) {
+    delete slots[k]; say("저장에 실패했습니다. 잠시 후 다시 시도해 주세요.", true);
+  }
+  delete pending[k]; busy = false; paint();
+}
+
+function showTable() {
+  $("nameView").hidden = true; $("adminView").hidden = true; $("tableView").hidden = false;
+  $("who").textContent = me; paint();
+}
+
+function submitName() {
+  const v = $("nameInput").value.trim();
+  if (!v) { $("nameInput").focus(); return; }
+  if (v === "관리자") {
+    $("nameView").hidden = true; $("tableView").hidden = true; $("adminView").hidden = false;
+    paintAdmin(); return;
+  }
+  me = v;
+  try { localStorage.setItem("iv-name", me); } catch (e) {}
+  showTable();
+}
+
+$("nameBtn").addEventListener("click", submitName);
+$("nameInput").addEventListener("keydown", (e) => { if (e.key === "Enter") submitName(); });
+$("changeName").addEventListener("click", () => {
+  $("tableView").hidden = true; $("nameView").hidden = false;
+  $("nameInput").value = me; $("nameInput").focus();
+});
+
+$("adminExit").addEventListener("click", () => {
+  $("adminView").hidden = true; $("nameView").hidden = false;
+  $("nameInput").value = ""; $("nameInput").focus();
+});
+
+build();
+if (me) showTable();
+
+const timer = setTimeout(() => say("데이터를 아직 불러오지 못했습니다. 최신 상태가 아닐 수 있습니다.", true), 10000);
+onSnapshot(collection(db, "slots"), (snap) => { clearTimeout(timer); applySnap(snap); },
+  () => { clearTimeout(timer); say("데이터를 불러오지 못했습니다. 규칙 설정을 확인해 주세요.", true); });
+refresh().then((ok) => { if (ok) clearTimeout(timer); });
+setInterval(() => { if (!busy && !document.hidden) refresh(); }, 5000);
+</script>
+</body>
+</html>
